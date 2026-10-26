@@ -79,23 +79,26 @@ describe('POST /api/enrollments', () => {
   });
 
   // --- F9: the enrollment race -------------------------------------------
-  // The handler does check-then-insert with no transaction and no ON CONFLICT.
-  // Fire many enrollments for the same user and course at once. The UNIQUE
-  // constraint guarantees the database never stores a duplicate — so the only
-  // way the bug can surface is the loser of the race throwing an unhandled
-  // unique-violation, which the catch turns into a 500. A correct handler
-  // absorbs that collision and returns success.
-  it('survives concurrent enrollment without a 500 (the race)', async () => {
+  // The v0.1 handler checked for an enrollment before inserting it. Concurrent
+  // requests could pass that check together and then race the UNIQUE constraint.
+  // This real-database stress test increases the chance of that interleaving; it
+  // does not force a deterministic schedule. The fixed handler must return one
+  // created response and an idempotent success response for every other request.
+  it('returns one 201 and 200 for the remaining concurrent enrollments', async () => {
     const user = await seedUser();
     const course = await seedCourse({ price_cents: 0 });
     asUser(user);
 
+    const requestCount = 30;
     const responses = await Promise.all(
-      Array.from({ length: 30 }, () => enroll(course.id))
+      Array.from({ length: requestCount }, () => enroll(course.id))
     );
     const statuses = responses.map((r) => r.status);
 
-    expect(statuses).not.toContain(500);
+    expect(statuses.filter((status) => status === 201)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(
+      requestCount - 1
+    );
     expect(await countEnrollments(user.id)).toBe(1);
   });
 });
