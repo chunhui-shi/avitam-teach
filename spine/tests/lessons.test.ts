@@ -40,11 +40,11 @@ describe('GET /api/courses/[courseId]/lessons/[lessonId]', () => {
   });
 
   // --- F10: the answer leak ----------------------------------------------
-  // The student-facing lesson endpoint does SELECT *, which ships the grading
-  // fields to the browser: a code lesson's reference solution and a quiz's
-  // correct-answer indices. "Correct" for this endpoint means the student can
-  // render the lesson without being handed the answers.
-  it('does not leak a code lesson\'s reference solution', async () => {
+  // The v0.1 student-facing endpoint used SELECT *, which shipped grading
+  // fields to the browser. The fixed endpoint has an explicit response
+  // contract: only fields needed to render and navigate the lesson may leave
+  // the server.
+  it('returns only the approved student-facing lesson fields', async () => {
     const course = await seedCourse({ price_cents: 0 });
     const lesson = await seedLesson({
       course_id: course.id,
@@ -53,9 +53,23 @@ describe('GET /api/courses/[courseId]/lessons/[lessonId]', () => {
     });
 
     const res = await getLesson(course.id, lesson.id);
-    const { lesson: payload } = await res.json();
+    const body = await res.json();
+    const { lesson: payload } = body;
 
-    expect(payload.code_solution).toBeUndefined();
+    expect(Object.keys(body)).toEqual(['lesson']);
+    expect(Object.keys(payload).sort()).toEqual([
+      'code_language',
+      'code_starter',
+      'content',
+      'course_id',
+      'created_at',
+      'id',
+      'lesson_type',
+      'position',
+      'quiz_data',
+      'slug',
+      'title',
+    ]);
   });
 
   // v4-designed un-skipped this: grading moved to the server (quiz/grade route),

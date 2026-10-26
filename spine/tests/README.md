@@ -33,7 +33,7 @@ suite runs, and every test starts from a truncated, freshly-seeded database.
 | File | Covers |
 |---|---|
 | `enrollments.test.ts` | Free-enroll happy path, idempotency, auth, paid-course rejection, and the **concurrency race** (one concurrent request returns 201, the rest return 200, and one row remains). |
-| `lessons.test.ts` | The student lesson endpoint must not leak the **code reference solution** or quiz answer key. |
+| `lessons.test.ts` | The student lesson endpoint returns only its approved top-level fields and must not leak nested quiz-answer keys. |
 | `comments.test.ts` | Business rules the feature pass already got right: empty comments rejected, a reply's parent must belong to the same lesson. |
 | `quiz-grade.test.ts` | Server-side quiz grading introduced at `v4-designed`. |
 | `rate-limit.test.ts` | Request limiting added for deployment-shaped operation. |
